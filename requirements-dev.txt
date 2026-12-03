@@ -1,3 +1,4 @@
 -r requirements.txt
 pytest
 langgraph-checkpoint-sqlite
+httpx
