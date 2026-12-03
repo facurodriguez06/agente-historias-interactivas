@@ -289,7 +289,7 @@ function foto(capitulo) {
 function notasIzquierda(p) {
   const caja = $("#notas-izq");
   caja.replaceChildren();
-  const bloque = (titulo, items) => {
+  const bloque = (titulo, items = []) => {
     if (!items.length) return;
     const d = document.createElement("div");
     d.append(Object.assign(document.createElement("b"), { textContent: titulo }));
@@ -340,7 +340,7 @@ function pintar({ tipear = false, sinTexto } = {}) {
     $("#cap-n").textContent = "Capítulo I";
     $("#cap-titulo").textContent = "…";
     $("#foto").hidden = true;
-    notasIzquierda(libro);
+    notasIzquierda({});
     $("#num-izq").textContent = $("#num-der").textContent = "";
     $("#elegiste").textContent = "";
     return esperar(sinTexto?.[0]); // si el turno falló, el motivo reemplaza a «escribiendo»
