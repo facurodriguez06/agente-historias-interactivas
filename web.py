@@ -28,6 +28,15 @@ app = FastAPI(title="Historias interactivas", docs_url=None, redoc_url=None)
 # Evita que una página ajena (DNS rebinding) le hable al agente local.
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
 
+
+@app.middleware("http")
+async def sin_cache(request, call_next):
+    # Sin esto el navegador reutiliza un app.js viejo tras actualizar el código.
+    respuesta = await call_next(request)
+    respuesta.headers["Cache-Control"] = "no-cache"
+    return respuesta
+
+
 sesiones: OrderedDict[str, sp.Sesion] = OrderedDict()
 _agente = None
 

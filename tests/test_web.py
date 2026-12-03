@@ -133,3 +133,7 @@ def test_eliminar_partida(cliente):
     assert cliente.get("/api/partidas").json() == []
     assert cliente.delete(f"/api/partidas/{id_partida}").status_code == 404
     assert cliente.delete("/api/partidas/no_valido").status_code == 404
+
+
+def test_los_estaticos_se_revalidan(cliente):
+    assert cliente.get("/app.js").headers["cache-control"] == "no-cache"
