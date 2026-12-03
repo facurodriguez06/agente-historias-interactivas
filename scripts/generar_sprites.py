@@ -103,6 +103,23 @@ def candle():
     return s
 
 
+def inkwell():
+    """Tintero con pluma: el botón de crédito de la UI."""
+    s = Sp(18, 24)
+    plumon, sombra, madera = "#efe3c8", "#b9a67f", "#8a6430"
+    for y in range(9):  # pluma inclinada hacia la derecha
+        x = 14 - y
+        s.r(x - 1, y, 4, 1, plumon)
+        s.p(x - 1, y, sombra)
+        s.p(x + 1, y, madera if y > 1 else plumon)
+    s.p(15, 0, "#e2b83a"); s.p(16, 1, "#e2b83a")  # destello dorado en la punta
+    s.r(7, 9, 4, 3, "#3a3070"); s.r(6, 9, 6, 1, "#8a6b3a")  # cuello con aro dorado
+    s.r(3, 12, 12, 10, "#2a2250"); s.r(2, 14, 14, 6, "#2a2250")
+    s.r(3, 12, 12, 1, "#3a3070"); s.r(4, 14, 2, 4, "#6a5ab0"); s.p(4, 13, "#9a8ae0")
+    s.r(3, 22, 12, 1, "#14101c"); s.r(2, 21, 1, 1, "#14101c"); s.r(15, 21, 1, 1, "#14101c")
+    return s
+
+
 SPRITES = {
     "sapo": frog(),
     "gato": cat(),
@@ -110,6 +127,7 @@ SPRITES = {
     "pocion-azul": potion("#4a5aa0", "#8aa0e0"),
     "pocion-verde": potion("#6a9a5a", "#b0d890", tall=True),
     "pocion-rosa": potion("#a03a7a", "#e08ac0"),
+    "tintero": inkwell(),
     "antorcha": torch(),
     "llama": flame(),
     "calavera": skull(),
