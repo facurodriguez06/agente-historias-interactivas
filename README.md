@@ -70,6 +70,10 @@ agente-historias-interactivas/
 - **`agente.py`:** configura el agente mediante `create_agent`, define sus instrucciones, registra las herramientas y conecta el checkpointer.
 - **`proveedores.py`:** permite elegir el proveedor y modelo de lenguaje desde el archivo `.env`.
 - **`app.py`:** implementa la interfaz Streamlit, el chat, la barra lateral, la navegación entre partidas, las decisiones y la visualización de herramientas.
+- **`servicio_partida.py`:** lógica de partidas y turnos del agente sin Streamlit; la usan `app.py` y `web.py`.
+- **`web.py`:** API FastAPI de la interfaz web del libro (`static/`).
+- **`static/`:** interfaz web en HTML, CSS y JS sin build: biblioteca con estante, sapo bibliotecario y libro. Incluye las fuentes (licencia OFL) y los sprites.
+- **`scripts/generar_sprites.py`:** regenera los sprites de pixel art (`static/sprites/`).
 - **`herramientas.py`:** define las diez herramientas disponibles para el agente.
 - **`estado_partida.py`:** administra los JSON de las partidas y valida las reglas del juego.
 - **`comandos_chat.py`:** procesa comandos como `/nueva`, `/partidas` y `/ayuda`.
@@ -518,6 +522,16 @@ El usuario también puede preguntar al agente sobre:
 - Información de otras partidas.
 
 Estas consultas no deberían avanzar la historia ni registrar decisiones por sí mismas.
+
+### Interfaz web del libro (alternativa a Streamlit)
+
+```bash
+python -m uvicorn web:app --host 127.0.0.1 --port 8000
+```
+
+Abrir `http://127.0.0.1:8000`. La biblioteca muestra tus partidas como libros; el sapo bibliotecario resuelve los comandos y las preguntas, y cada libro se lee como un libro: el capítulo se escribe solo, las opciones aparecen en la página y elegir una da vuelta la hoja. Usa el mismo agente, las mismas partidas y la misma memoria que Streamlit.
+
+Es una app de un solo jugador pensada para uso local: no tiene login y solo debe escucharse en `127.0.0.1`.
 
 ### Iniciar Streamlit con configuración local
 
