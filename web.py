@@ -16,6 +16,7 @@ from starlette.concurrency import iterate_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 import comandos_chat
+import estado_partida
 import servicio_partida as sp
 from agente import crear_agente
 
@@ -33,6 +34,10 @@ _agente = None
 
 class NuevaSesion(BaseModel):
     id_partida: str | None = Field(default=None, max_length=32)
+
+
+class Renombre(BaseModel):
+    nombre: str = Field(min_length=1, max_length=60)
 
 
 class Mensaje(BaseModel):
@@ -59,29 +64,37 @@ def obtener_sesion(sid):
 def vista_de_partida(estado):
     id_partida = estado["id_partida"]
     elegidas = {d["capitulo"]: d["opcion"] for d in estado["decisiones"]}
-    capitulos = estado["capitulos"]
-    return {
-        "id_partida": id_partida,
-        "total": sp.TOTAL_CAPITULOS,
-        # Lo que el jugador eligió para llegar al último capítulo (para la línea «Elegiste:»).
-        "elegiste": (
-            capitulos[-2]["opciones"][elegidas[capitulos[-2]["numero"]] - 1]
-            if len(capitulos) > 1 and capitulos[-2]["numero"] in elegidas
-            else None
-        ),
-        "finalizada": estado["finalizada"],
-        "capitulos": [
+    capitulos, vistos = estado["capitulos"], []
+    inventario, pistas = [], []  # lo juntado hasta llegar a cada capítulo
+    for i, c in enumerate(capitulos):
+        previo = capitulos[i - 1] if i else None
+        ultimo = i == len(capitulos) - 1
+        vistos.append(
             {
                 "numero": c["numero"],
                 "titulo": c["titulo"],
                 "texto": c["texto"],
                 "opciones": c["opciones"],
                 "imagen": sp.credito_de_imagen(c),
+                "elegiste": (
+                    previo["opciones"][elegidas[previo["numero"]] - 1]
+                    if previo and previo["numero"] in elegidas
+                    else None
+                ),
+                "inventario": estado["inventario"] if ultimo else list(inventario),
+                "pistas": estado["pistas_descubiertas"] if ultimo else list(pistas),
             }
-            for c in capitulos
-        ],
-        "inventario": estado["inventario"],
-        "pistas": estado["pistas_descubiertas"],
+        )
+        for d in estado["decisiones"]:
+            if d["capitulo"] == c["numero"]:
+                inventario += d.get("objetos_recogidos", [])
+                pistas += d.get("pistas_descubiertas", [])
+    return {
+        "id_partida": id_partida,
+        "total": sp.TOTAL_CAPITULOS,
+        "nombre": estado.get("nombre_chat") or (capitulos[-1]["titulo"] if capitulos else "Partida nueva"),
+        "finalizada": estado["finalizada"],
+        "capitulos": vistos,
         "opciones_pendientes": sp.hay_opciones_pendientes(estado),
         "falta_capitulo": sp.falta_el_capitulo_siguiente(estado),
         "pdf": estado["finalizada"] and (CARPETA_PDF / f"{id_partida}.pdf").exists(),
@@ -91,6 +104,28 @@ def vista_de_partida(estado):
 @app.get("/api/partidas")
 def listar_partidas():
     return sp.entradas_de_partidas()
+
+
+@app.patch("/api/partidas/{id_partida}")
+def renombrar_partida(id_partida: str, datos: Renombre):
+    estado = sp.leer_partida(id_partida)
+    nombre = datos.nombre.strip()
+    if estado is None:
+        raise HTTPException(404, "La partida no existe")
+    if not nombre:
+        raise HTTPException(422, "El nombre no puede estar vacío")
+    estado["nombre_chat"] = nombre
+    estado_partida.guardar_estado(estado)
+    return {"nombre": nombre}
+
+
+@app.delete("/api/partidas/{id_partida}", status_code=204)
+def eliminar_partida(id_partida: str):
+    if sp.leer_partida(id_partida) is None:  # también valida el id: nada de rutas arbitrarias
+        raise HTTPException(404, "La partida no existe")
+    if any(s.ocupada and s.id_partida == id_partida for s in sesiones.values()):
+        raise HTTPException(409, "El agente todavía está trabajando en esa partida")
+    (estado_partida.CARPETA_PARTIDAS / f"{id_partida}.json").unlink()
 
 
 @app.post("/api/sesiones")

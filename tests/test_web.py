@@ -91,7 +91,7 @@ def test_reintento_solo_si_falta_el_capitulo(cliente):
 
 
 def test_pdf_solo_de_partidas_terminadas_y_sin_rutas_raras(cliente, tmp_path):
-    assert cliente.get("/api/partidas/..%2f..%2fetc%2fpasswd/pdf").status_code == 404
+    assert cliente.get("/api/partidas/no_valido%2f..%2fetc%2fpasswd/pdf").status_code == 404
     id_partida = ep.crear_partida()
     assert cliente.get(f"/api/partidas/{id_partida}/pdf").status_code == 404
 
@@ -99,3 +99,37 @@ def test_pdf_solo_de_partidas_terminadas_y_sin_rutas_raras(cliente, tmp_path):
 def test_host_ajeno_rechazado(cliente):
     r = cliente.get("/api/partidas", headers={"host": "evil.example"})
     assert r.status_code == 400
+
+
+def test_cada_capitulo_trae_lo_juntado_hasta_ahi(cliente):
+    id_partida = ep.crear_partida()
+    escribir_capitulo(id_partida)
+    ep.registrar_decision(id_partida, 2, objetos_recogidos=["Llave oxidada"], pistas_descubiertas=["huella"])
+    escribir_capitulo(id_partida)
+    sid = sesion_nueva(cliente, id_partida=id_partida)["sid"]
+    uno, dos = cliente.get(f"/api/sesiones/{sid}/partida").json()["capitulos"]
+    assert (uno["inventario"], uno["pistas"], uno["elegiste"]) == ([], [], None)
+    assert (dos["inventario"], dos["pistas"], dos["elegiste"]) == (["Llave oxidada"], ["huella"], "B")
+
+
+def test_renombrar_partida(cliente):
+    id_partida = ep.crear_partida()
+    r = cliente.patch(f"/api/partidas/{id_partida}", json={"nombre": "  Mi misterio "})
+    assert r.json() == {"nombre": "Mi misterio"}
+    assert cliente.get("/api/partidas").json()[0]["titulo"] == "Mi misterio"
+    for nombre in ["", "   ", "x" * 61]:
+        assert cliente.patch(f"/api/partidas/{id_partida}", json={"nombre": nombre}).status_code == 422
+    assert cliente.patch("/api/partidas/" + "0" * 32, json={"nombre": "a"}).status_code == 404
+    assert cliente.patch("/api/partidas/no_valido", json={"nombre": "a"}).status_code == 404
+
+
+def test_eliminar_partida(cliente):
+    id_partida = ep.crear_partida()
+    sid = sesion_nueva(cliente, id_partida=id_partida)["sid"]
+    web.sesiones[sid].ocupada = True
+    assert cliente.delete(f"/api/partidas/{id_partida}").status_code == 409
+    web.sesiones[sid].ocupada = False
+    assert cliente.delete(f"/api/partidas/{id_partida}").status_code == 204
+    assert cliente.get("/api/partidas").json() == []
+    assert cliente.delete(f"/api/partidas/{id_partida}").status_code == 404
+    assert cliente.delete("/api/partidas/no_valido").status_code == 404

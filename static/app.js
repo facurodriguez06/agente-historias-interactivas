@@ -20,6 +20,7 @@ let vista = "biblioteca";
 let ocupado = false;
 let libro = null; // última partida leída
 let escritura = null; // animación de tipeo en curso
+let indice = 0; // capítulo que se está leyendo (el último, salvo que se vuelva atrás)
 
 const dormir = (ms) => new Promise((r) => setTimeout(r, sinMovimiento ? 0 : ms));
 
@@ -28,7 +29,7 @@ const dormir = (ms) => new Promise((r) => setTimeout(r, sinMovimiento ? 0 : ms))
 async function pedir(ruta, opciones) {
   const r = await fetch(ruta, opciones);
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
-  return r.json();
+  return r.status === 204 ? null : r.json();
 }
 const post = (ruta, cuerpo) =>
   pedir(ruta, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(cuerpo ?? {}) });
@@ -306,7 +307,7 @@ function progreso(p) {
   $("#progreso").replaceChildren(
     ...Array.from({ length: p.total }, (_, i) => Object.assign(document.createElement("i"), { style: `background:${i < n ? "#c9b88f" : "transparent"}` })),
   );
-  $("#progreso-texto").textContent = `Capítulo ${Math.max(n, 1)} de ${p.total}`;
+  $("#progreso-texto").textContent = `Capítulo ${indice + 1} de ${p.total}`;
 }
 
 function esperar(texto) {
@@ -315,13 +316,21 @@ function esperar(texto) {
 }
 
 async function cargarLibro({ escribir: tipear, sinTexto } = {}) {
-  escritura?.saltar();
-  escritura = null;
   libro = await pedir(`/api/sesiones/${sid}/partida`);
   if (!libro) return;
+  indice = Math.max(libro.capitulos.length - 1, 0); // un capítulo nuevo siempre se lee de entrada
+  pintar({ tipear, sinTexto });
+}
+
+function pintar({ tipear = false, sinTexto } = {}) {
+  escritura?.saltar();
+  escritura = null;
   const caps = libro.capitulos;
-  const cap = caps.at(-1);
+  const cap = caps[indice];
+  const esUltimo = indice === caps.length - 1;
   progreso(libro);
+  $("#cap-ant").disabled = indice <= 0;
+  $("#cap-sig").disabled = esUltimo || !cap;
   $("#opciones").hidden = true;
   $("#fin").hidden = true;
   $("#saltar").hidden = true;
@@ -339,13 +348,14 @@ async function cargarLibro({ escribir: tipear, sinTexto } = {}) {
   $("#cap-n").textContent = `Capítulo ${ROMANOS[cap.numero]}`;
   $("#cap-titulo").textContent = cap.titulo;
   foto(cap);
-  notasIzquierda(libro);
+  notasIzquierda(cap);
   $("#num-izq").textContent = `— ${cap.numero * 2 - 1} —`;
   $("#num-der").textContent = `— ${cap.numero * 2} —`;
-  $("#elegiste").textContent = libro.elegiste ? `Elegiste: ${libro.elegiste}` : "";
+  $("#elegiste").textContent = cap.elegiste ? `Elegiste: ${cap.elegiste}` : "";
   if (sinTexto?.length) abrirNotas(sinTexto);
   const mostrarFinal = () => {
     $("#saltar").hidden = true;
+    if (!esUltimo) return; // un capítulo anterior es solo lectura: sin opciones ni cierre
     if (libro.opciones_pendientes) opciones(cap);
     else if (libro.finalizada) final();
     else if (libro.falta_capitulo) reintento();
@@ -358,6 +368,46 @@ async function cargarLibro({ escribir: tipear, sinTexto } = {}) {
     mostrarFinal();
   }
   if ($("#notas").hidden) $("#cap-titulo").focus({ preventScroll: true });
+}
+
+async function irACapitulo(i) {
+  if (ocupado || !libro || i < 0 || i >= libro.capitulos.length || i === indice) return;
+  escritura?.saltar();
+  await girarHoja();
+  indice = i;
+  pintar();
+}
+
+// --- Gestión del libro: renombrar y borrar ---------------------------------------------
+
+const avisar = (t) => ($("#aviso-libro").textContent = t);
+
+function cerrarGestion() {
+  $("#form-renombrar").hidden = $("#confirmar-borrado").hidden = true;
+  $(".gestion").hidden = false;
+}
+
+async function guardarNombre(nombre) {
+  try {
+    const r = await pedir(`/api/partidas/${libro.id_partida}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nombre }) });
+    libro.nombre = r.nombre;
+    avisar(`Libro renombrado: «${r.nombre}».`);
+  } catch (e) {
+    avisar(`No pude renombrarlo: ${e.message}`);
+  }
+  cerrarGestion();
+}
+
+async function borrarLibro() {
+  try {
+    await pedir(`/api/partidas/${libro.id_partida}`, { method: "DELETE" });
+  } catch (e) {
+    avisar(`No pude borrarlo: ${e.message}`);
+    return cerrarGestion();
+  }
+  cerrarGestion();
+  await irABiblioteca();
+  decir("Listo, saqué ese libro del estante.");
 }
 
 function opciones(cap) {
@@ -481,6 +531,41 @@ $("#abrir-notas").onclick = () => ($("#notas").hidden ? abrirNotas() : cerrarNot
 $("#cerrar-notas").onclick = cerrarNotas;
 $("#saltar").onclick = () => escritura?.saltar();
 $("#volver").onclick = () => !ocupado && irABiblioteca();
-document.addEventListener("keydown", (e) => e.key === "Escape" && !$("#notas").hidden && cerrarNotas());
+$("#cap-ant").onclick = () => irACapitulo(indice - 1);
+$("#cap-sig").onclick = () => irACapitulo(indice + 1);
+$("#renombrar").onclick = () => {
+  if (ocupado || !libro) return;
+  $(".gestion").hidden = true;
+  $("#form-renombrar").hidden = false;
+  $("#entrada-nombre").value = libro.nombre;
+  $("#entrada-nombre").select();
+};
+$("#form-renombrar").onsubmit = (e) => {
+  e.preventDefault();
+  const nombre = $("#entrada-nombre").value.trim();
+  if (nombre) guardarNombre(nombre);
+};
+$("#cancelar-nombre").onclick = () => {
+  cerrarGestion();
+  $("#renombrar").focus();
+};
+$("#borrar").onclick = () => {
+  if (ocupado || !libro) return;
+  $(".gestion").hidden = true;
+  $("#confirmar-borrado").hidden = false;
+  $("#no-borrar").focus();
+};
+$("#no-borrar").onclick = () => {
+  cerrarGestion();
+  $("#borrar").focus();
+};
+$("#si-borrar").onclick = borrarLibro;
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !$("#notas").hidden) return cerrarNotas();
+  // ← → cambian de capítulo salvo que se esté escribiendo en un campo
+  if (vista !== "libro" || e.target.closest("input, textarea") || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (e.key === "ArrowLeft") irACapitulo(indice - 1);
+  if (e.key === "ArrowRight") irACapitulo(indice + 1);
+});
 
 irABiblioteca().catch((e) => decir(`No pude conectar con el servidor: ${e.message}`));

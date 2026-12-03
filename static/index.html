@@ -71,6 +71,21 @@
 <section id="libro" aria-label="Libro" hidden>
   <div class="barra">
     <button id="volver" class="boton" type="button">← Volver a la biblioteca</button>
+    <div class="gestion">
+      <button id="renombrar" class="boton" type="button">Renombrar</button>
+      <button id="borrar" class="boton" type="button">Borrar libro</button>
+    </div>
+    <form id="form-renombrar" class="form" hidden>
+      <input id="entrada-nombre" type="text" maxlength="60" required autocomplete="off" aria-label="Nuevo nombre del libro">
+      <button class="boton" type="submit">Guardar</button>
+      <button id="cancelar-nombre" class="boton" type="button">Cancelar</button>
+    </form>
+    <div id="confirmar-borrado" class="confirmar" hidden>
+      <p>¿Eliminar este libro? Se borrará su partida guardada.</p>
+      <button id="si-borrar" class="boton rojo" type="button">Sí, eliminar</button>
+      <button id="no-borrar" class="boton" type="button">No</button>
+    </div>
+    <p id="aviso-libro" class="solo-lectores" role="status"></p>
     <div class="progreso"><span id="progreso" aria-hidden="true"></span><span id="progreso-texto"></span></div>
   </div>
   <div class="libro">
@@ -96,6 +111,8 @@
     <div class="lomo-libro" aria-hidden="true"></div>
   </div>
   <div class="mesa">
+    <button id="cap-ant" class="boton" type="button" aria-label="Capítulo anterior">◀ Capítulo anterior</button>
+    <button id="cap-sig" class="boton" type="button" aria-label="Capítulo siguiente">Capítulo siguiente ▶</button>
     <button id="saltar" class="boton" type="button" hidden>Saltar animación</button>
     <button id="abrir-notas" class="boton" type="button" aria-expanded="false" aria-controls="notas">Preguntar al narrador</button>
     <details id="pasos" class="pasos"><summary>Pasos del agente</summary><ol id="lista-pasos"></ol></details>

@@ -163,3 +163,7 @@ figcaption a{color:var(--tinta-suave)}
   .opcion{opacity:1}
   .apertura,.hoja{display:none}
 }
+.gestion,.confirmar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.confirmar p{margin:0;color:#e9d9a8}
+.boton:disabled{opacity:.4;cursor:default}
+#form-renombrar{flex:1 1 360px;max-width:560px;flex-wrap:nowrap}#form-renombrar input{min-width:0}
