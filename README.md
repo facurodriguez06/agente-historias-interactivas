@@ -533,6 +533,40 @@ Abrir `http://127.0.0.1:8000`. La biblioteca muestra tus partidas como libros; e
 
 Es una app de un solo jugador pensada para uso local: no tiene login y solo debe escucharse en `127.0.0.1`.
 
+![Demo de la interfaz web: biblioteca, apertura del libro, capítulo tipeándose y hoja girando](docs/demo.gif)
+
+[Ver el video completo (43 s, con música)](docs/demo.mp4)
+
+**Qué se puede hacer**
+
+- **Hablar con el sapo bibliotecario:** usa el mismo saludo y los mismos comandos que Streamlit (`/nueva`, `/partidas`, `/ayuda`).
+- **Retomar un libro del estante:** cada partida es un lomo; al abrirla, el libro queda en el último capítulo.
+- **Leer cómo escribe el agente:** mientras trabaja se ven sus pasos; el capítulo se tipea y las 3 opciones aparecen dentro de la página.
+- **Elegir y pasar de hoja:** al decidir, la hoja gira y llega el capítulo siguiente.
+- **Preguntar en las notas al margen:** consultas sobre la partida actual o sobre otras, con la misma memoria conversacional.
+- **Volver a capítulos anteriores:** botones «Capítulo anterior / siguiente» o las teclas ← y →, con las pistas y el inventario de ese momento.
+- **Renombrar o borrar libros**, con confirmación antes de borrar.
+- **Descargar el PDF** al terminar una historia.
+
+| | |
+|---|---|
+| ![Biblioteca con el sapo bibliotecario](docs/capturas/biblioteca.png) | ![El sapo responde a /ayuda](docs/capturas/sapo-ayuda.png) |
+| La biblioteca: estante de partidas y sapo bibliotecario. | El sapo resuelve comandos sin llamar al agente. |
+| ![El libro abriéndose](docs/capturas/apertura-del-libro.png) | ![El agente trabajando](docs/capturas/agente-trabajando.png) |
+| Animación de apertura del libro. | Espera mientras el agente escribe el capítulo. |
+| ![Capítulo tipeándose](docs/capturas/capitulo-tipeandose.png) | ![Capítulo con opciones](docs/capturas/capitulo.png) |
+| El texto se escribe en la página. | Capítulo completo con foto y 3 opciones. |
+| ![La hoja girando](docs/capturas/hoja-girando.png) | ![Notas al margen](docs/capturas/notas-al-margen.png) |
+| Al elegir, la hoja gira. | Notas al margen: preguntas al narrador. |
+| ![Pasos del agente](docs/capturas/pasos-del-agente.png) | ![Capítulos anteriores](docs/capturas/capitulos-anteriores.png) |
+| Pasos del agente, desplegables. | Releer un capítulo anterior. |
+| ![Renombrar un libro](docs/capturas/renombrar.png) | ![Borrar un libro](docs/capturas/borrar.png) |
+| Renombrar. | Borrar, con confirmación. |
+| ![Final de la historia con PDF](docs/capturas/final-pdf.png) | |
+| Historia terminada y PDF. | |
+
+La interfaz web usa fuentes con licencia OFL (Pixelify Sans y EB Garamond), sprites dibujados con código (`scripts/generar_sprites.py`) y fotos de Unsplash con crédito visible. Interfaz por [Enzo Collovati](https://github.com/EnzoCollo).
+
 ### Iniciar Streamlit con configuración local
 
 En Linux o Pop!_OS también puede utilizarse:
