@@ -10,6 +10,9 @@ const ESPERA = {
   buscar_imagen_capitulo: "Buscando una ilustración…",
   generar_pdf_historia: "Encuadernando el libro…",
 };
+// Menos píxeles y más colores = más pixelado; con estos valores todavía se reconoce la escena.
+const PIXELES_ANCHO = 192;
+const PASO_COLOR = 24;
 const COLORES = ["#1f5a5a", "#7a1f2b", "#4a2f7a", "#3f5f2f", "#1f2f6a", "#5a4a2a"];
 
 let sid = null; // sesión del servidor: un hilo del agente + la partida abierta
@@ -256,13 +259,13 @@ function foto(capitulo) {
   original.onload = () => {
     try {
       const c = document.createElement("canvas");
-      c.width = 96;
-      c.height = Math.round((96 * original.naturalHeight) / original.naturalWidth);
+      c.width = PIXELES_ANCHO;
+      c.height = Math.round((PIXELES_ANCHO * original.naturalHeight) / original.naturalWidth);
       const g = c.getContext("2d");
       g.drawImage(original, 0, 0, c.width, c.height);
       const datos = g.getImageData(0, 0, c.width, c.height);
       for (let i = 0; i < datos.data.length; i += 4)
-        for (let k = 0; k < 3; k++) datos.data[i + k] = Math.round(datos.data[i + k] / 40) * 40;
+        for (let k = 0; k < 3; k++) datos.data[i + k] = Math.round(datos.data[i + k] / PASO_COLOR) * PASO_COLOR;
       g.putImageData(datos, 0, 0);
       c.setAttribute("role", "img");
       c.setAttribute("aria-label", "Ilustración del capítulo");
