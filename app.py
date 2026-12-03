@@ -4,22 +4,29 @@ import uuid
 from pathlib import Path
 
 import streamlit as st
-from langchain_core.messages import AIMessage
 
 import comandos_chat
 import estado_partida
 from agente import crear_agente
-from estado_partida import (
-    CARPETA_PARTIDAS,
-    TOTAL_CAPITULOS,
-    consultar_estado,
-    crear_partida,
-    url_de_imagen,
-)
-from herramientas import ContextoPartida
-from imagenes import URL_UNSPLASH, con_utm
-from pasos_agente import capitulo_de_respaldo, cambio_de_sesion, pasos_de_mensaje
+from estado_partida import CARPETA_PARTIDAS, TOTAL_CAPITULOS, crear_partida
 from proveedores import proveedor_y_modelo
+from servicio_partida import (
+    INSTRUCCION_CAPITULO_1,
+    INSTRUCCION_REINTENTO,
+    cambio_valido,
+    ejecutar_turno,
+    entradas_de_partidas,
+    es_pedido_de_inicio,
+    falta_el_capitulo_siguiente,
+    hay_opciones_pendientes,
+    iniciar_chat,
+    leer_partida,
+    listado_para_elegir,
+    mensaje_de_bienvenida,
+    mensaje_de_continuar,
+    nueva_partida,
+    reconstruir_historial,
+)
 
 st.set_page_config(
     page_title="Historias interactivas", page_icon="📖", layout="centered"
@@ -47,77 +54,11 @@ if "agente" not in st.session_state:
         st.stop()
 
 
-def leer_partida(id_partida):
-    """Lee un JSON sin interrumpir Streamlit si no existe o es inválido."""
-    if not id_partida:
-        return None
-    try:
-        return consultar_estado(id_partida)
-    except (ValueError, OSError):
-        return None
-
-
 def agregar_mensaje(rol, texto, imagenes=None, pasos=None):
     st.session_state.historial_visible.append((rol, texto, imagenes or [], pasos or []))
 
 
-def iniciar_chat(id_partida):
-    """Activa la partida y abre un nuevo hilo del agente."""
-    st.session_state.id_chat = uuid.uuid4().hex
-    st.session_state.id_partida = id_partida
-    st.session_state.listado_pendiente = None
-    st.session_state.imagenes_mostradas = set()
-
-
 # 2. Imágenes, historial y partidas guardadas.
-def imagen_de_capitulo(capitulo):
-    imagen = capitulo.get("imagen")
-    url = url_de_imagen(capitulo) if imagen else None
-    if not url:
-        return []
-    pie = (
-        f"Foto: [{imagen['autor']}]({con_utm(imagen['url_autor'])}) / "
-        f"[Unsplash]({con_utm(URL_UNSPLASH)})"
-    )
-    return [(url, pie)]
-
-
-def reconstruir_historial(estado):
-    historial, mostradas = [], set()
-    decisiones = {d["capitulo"]: d for d in estado["decisiones"]}
-
-    for capitulo in estado["capitulos"]:
-        texto = f"**Capítulo {capitulo['numero']}: {capitulo['titulo']}**\n\n{capitulo['texto']}"
-        if capitulo["numero"] == 5:
-            texto += "\n\n**Historia terminada.**"
-
-        fotos = imagen_de_capitulo(capitulo)
-        if fotos:
-            mostradas.add(capitulo["numero"])
-        historial.append(("assistant", texto, fotos, []))
-
-        decision = decisiones.get(capitulo["numero"])
-        if decision:
-            historial.append(("user", str(decision["opcion"]), [], []))
-    return historial, mostradas
-
-
-def partidas_guardadas():
-    if not CARPETA_PARTIDAS.exists():
-        return []
-    archivos = sorted(
-        CARPETA_PARTIDAS.glob("*.json"),
-        key=lambda ruta: ruta.stat().st_mtime,
-        reverse=True,
-    )
-    return [ruta.stem for ruta in archivos]
-
-
-def estado_retomable(id_partida):
-    estado = leer_partida(id_partida)
-    return estado if estado and not estado["finalizada"] else None
-
-
 def abrir_chat_de_partida(id_partida):
     """Retoma una partida reconstruyendo sus capítulos desde el JSON."""
     estado = leer_partida(id_partida)
@@ -125,7 +66,7 @@ def abrir_chat_de_partida(id_partida):
         st.error(f"No se pudo abrir la partida `{id_partida[:8]}`.")
         return False
 
-    iniciar_chat(id_partida)
+    iniciar_chat(st.session_state, id_partida)
     st.session_state.historial_visible = [
         (
             "assistant",
@@ -143,73 +84,36 @@ def abrir_chat_de_partida(id_partida):
 
 def aplicar_cambio_del_agente(cambio):
     """La tool propone el cambio; Streamlit lo aplica al finalizar el turno."""
-    id_partida = cambio["id_partida"]
+    if not cambio_valido(cambio):
+        return
     if cambio["accion"] == "retomar":
-        if estado_retomable(id_partida) is not None:
-            abrir_chat_de_partida(id_partida)
-    elif cambio["accion"] == "nueva" and leer_partida(id_partida) is not None:
-        iniciar_chat(id_partida)
+        abrir_chat_de_partida(cambio["id_partida"])
+    else:
+        iniciar_chat(st.session_state, cambio["id_partida"])
 
 
 def continuar_con_partida_actual():
     st.session_state.listado_pendiente = None
-    estado = estado_retomable(st.session_state.id_partida)
-    hay_opciones = (
-        estado is not None
-        and bool(estado["capitulos"])
-        and len(estado["capitulos"]) == estado["capitulo_actual"] + 1
-    )
-    mensaje = (
-        "Volvemos a la partida actual. Estas son las tres opciones que tenés pendientes:"
-        if hay_opciones
-        else "Volvemos a la partida actual. Por ahora no hay decisiones pendientes."
-    )
-    agregar_mensaje("assistant", mensaje)
+    agregar_mensaje("assistant", mensaje_de_continuar(st.session_state))
     st.rerun()
 
 
 # 3. Crear una historia o un chat vacío.
-INSTRUCCION_CAPITULO_1 = (
-    "The application already created the game session and set it as the "
-    "active game. Begin chapter 1 now following the mandatory workflow."
-)
-
-
-def partida_sin_capitulos():
-    estado = leer_partida(st.session_state.id_partida)
-    return estado is not None and not estado["capitulos"]
-
-
-def mensaje_de_bienvenida(id_partida):
-    return (
-        f"¡Hola! Te abrí un chat nuevo con una partida lista (`{id_partida[:8]}`). "
-        "Todavía no escribí nada: la historia arranca cuando vos me lo pidas.\n\n"
-        "Decime **«empezá»** cuando quieras arrancar, "
-        "o **/ayuda** para ver todo lo que puedo hacer."
-    )
 
 
 def ejecutar_nueva_partida():
     """Un 'empezá' genera el capítulo 1 en el mismo turno."""
-    if partida_sin_capitulos():
-        turno_del_agente(INSTRUCCION_CAPITULO_1)
-        return
-
-    id_partida = crear_partida()
-    iniciar_chat(id_partida)
-    nota = (
-        f"Listo, te abrí un chat nuevo con una partida nueva (`{id_partida[:8]}`) "
-        "y ya te arranco con el capítulo 1."
-    )
-    st.session_state.historial_visible = [("assistant", nota, [], [])]
-    with st.chat_message("assistant"):
-        st.markdown(nota)
+    nota = nueva_partida(st.session_state)
+    if nota:
+        st.session_state.historial_visible = [("assistant", nota, [], [])]
+        with st.chat_message("assistant"):
+            st.markdown(nota)
     turno_del_agente(INSTRUCCION_CAPITULO_1)
 
 
 def ejecutar_nuevo_chat():
     id_partida = crear_partida()
-    iniciar_chat(id_partida)
+    iniciar_chat(st.session_state, id_partida)
     st.session_state.historial_visible = [
         ("assistant", mensaje_de_bienvenida(id_partida), [], [])
     ]
@@ -217,30 +121,9 @@ def ejecutar_nuevo_chat():
 
 
 # 4. Barra lateral: elegir, renombrar o borrar partidas.
-def entradas_del_sidebar():
-    entradas = []
-    for id_partida in partidas_guardadas():
-        estado = leer_partida(id_partida)
-        if estado is None:
-            continue
-        capitulos = estado["capitulos"]
-        titulo = estado.get("nombre_chat") or (
-            capitulos[-1]["titulo"] if capitulos else "Partida nueva"
-        )
-        entradas.append(
-            {
-                "id_partida": id_partida,
-                "capitulos": len(capitulos),
-                "titulo": titulo,
-                "finalizada": estado["finalizada"],
-            }
-        )
-    return entradas
-
-
 def dibujar_lista_de_chats():
     elegida = None
-    entradas = entradas_del_sidebar()
+    entradas = entradas_de_partidas()
     if not entradas:
         st.caption("Todavía no hay partidas guardadas.")
         return None
@@ -407,32 +290,6 @@ mostrar_estado()
 
 
 # 5. El turno del agente: streaming, tools, imágenes y respuesta.
-def cantidad_de_capitulos():
-    estado = leer_partida(st.session_state.id_partida)
-    return len(estado["capitulos"]) if estado else 0
-
-
-def respuesta_de_respaldo(capitulos_antes):
-    estado = leer_partida(st.session_state.id_partida)
-    if estado is None:
-        return ""
-    return capitulo_de_respaldo(capitulos_antes, estado) or ""
-
-
-def imagenes_nuevas():
-    estado = leer_partida(st.session_state.id_partida)
-    if estado is None:
-        return []
-    nuevas = []
-    for capitulo in estado["capitulos"]:
-        if capitulo["numero"] not in st.session_state.imagenes_mostradas:
-            fotos = imagen_de_capitulo(capitulo)
-            if fotos:
-                st.session_state.imagenes_mostradas.add(capitulo["numero"])
-                nuevas.extend(fotos)
-    return nuevas
-
-
 def dibujar_paso(paso):
     if paso["tipo"] == "razonamiento":
         with st.expander("💭 Razonamiento", expanded=True):
@@ -447,55 +304,24 @@ def dibujar_paso(paso):
         st.code(paso["texto"])
 
 
-def preparar_respuesta(respuesta, capitulos_antes):
-    estado = leer_partida(st.session_state.id_partida)
-    if estado and len(estado["capitulos"]) > capitulos_antes:
-        capitulo = estado["capitulos"][-1]
-        if capitulo["opciones"]:
-            return f"**Capítulo {capitulo['numero']}: {capitulo['titulo']}**\n\n{capitulo['texto']}"
-    return respuesta
-
-
 def turno_del_agente(mensaje_para_el_modelo):
     """Ejecuta el agente sin alterar su flujo de streaming."""
     with st.chat_message("assistant"):
-        respuesta, pasos, mensajes_del_turno = "", [], []
-        capitulos_antes = cantidad_de_capitulos()
         with st.container(border=True), st.spinner("El agente está trabajando..."):
-            try:
-                for evento in st.session_state.agente.stream(
-                    {"messages": [{"role": "user", "content": mensaje_para_el_modelo}]},
-                    {"configurable": {"thread_id": st.session_state.id_chat}},
-                    context=ContextoPartida(id_partida=st.session_state.id_partida),
-                    stream_mode="updates",
-                ):
-                    for salida_nodo in evento.values():
-                        for mensaje in salida_nodo.get("messages", []):
-                            mensajes_del_turno.append(mensaje)
-                            for paso in pasos_de_mensaje(mensaje):
-                                pasos.append(paso)
-                                dibujar_paso(paso)
-                            if (
-                                isinstance(mensaje, AIMessage)
-                                and mensaje.text
-                                and not mensaje.tool_calls
-                            ):
-                                respuesta = mensaje.text
-            except Exception as exc:
-                respuesta = f"Ocurrió un error: `{type(exc).__name__}: {exc}`"
-
-        if not respuesta:
-            respuesta = respuesta_de_respaldo(capitulos_antes)
-        respuesta = preparar_respuesta(respuesta, capitulos_antes)
-        st.markdown(respuesta or "El agente no produjo una respuesta de texto.")
-        imagenes = imagenes_nuevas()
-        for url, pie in imagenes:
+            for tipo, dato in ejecutar_turno(
+                st.session_state.agente, st.session_state, mensaje_para_el_modelo
+            ):
+                if tipo == "paso":
+                    dibujar_paso(dato)
+                else:
+                    turno = dato
+        st.markdown(turno.respuesta or "El agente no produjo una respuesta de texto.")
+        for url, pie in turno.imagenes:
             st.image(url, caption=pie)
 
-    agregar_mensaje("assistant", respuesta, imagenes, pasos)
-    cambio = cambio_de_sesion(mensajes_del_turno)
-    if cambio:
-        aplicar_cambio_del_agente(cambio)
+    agregar_mensaje("assistant", turno.respuesta, turno.imagenes, turno.pasos)
+    if turno.cambio:
+        aplicar_cambio_del_agente(turno.cambio)
     mostrar_estado()
     st.rerun()
 
@@ -540,12 +366,7 @@ opcion_elegida = None
 solicitud_reintento = None
 estado_actual = leer_partida(st.session_state.id_partida)
 if estado_actual and st.session_state.listado_pendiente is None:
-    capitulo_pendiente = (
-        not estado_actual["finalizada"]
-        and bool(estado_actual["capitulos"])
-        and len(estado_actual["capitulos"]) == estado_actual["capitulo_actual"] + 1
-    )
-    if capitulo_pendiente:
+    if hay_opciones_pendientes(estado_actual):
         capitulo = estado_actual["capitulos"][-1]
         st.write("**¿Qué querés hacer?**")
         for i, opcion in enumerate(capitulo["opciones"], start=1):
@@ -555,11 +376,7 @@ if estado_actual and st.session_state.listado_pendiente is None:
                 use_container_width=True,
             ):
                 opcion_elegida = str(i)
-    elif (
-        not estado_actual["finalizada"]
-        and estado_actual["capitulo_actual"] > 0
-        and len(estado_actual["capitulos"]) == estado_actual["capitulo_actual"]
-    ):
+    elif falta_el_capitulo_siguiente(estado_actual):
         st.warning(
             "La última decisión está guardada, pero falta generar el capítulo siguiente."
         )
@@ -568,16 +385,7 @@ if estado_actual and st.session_state.listado_pendiente is None:
             key=f"reintentar_{st.session_state.id_partida}",
             use_container_width=True,
         ):
-            solicitud_reintento = (
-                "Continuá la historia desde el estado guardado. "
-                "La última decisión YA fue registrada en el JSON. "
-                "NO vuelvas a llamar registrar_decision. "
-                "Primero consultá el estado de la partida. "
-                "Después consultá el contexto narrativo necesario "
-                "y generá el próximo capítulo usando guardar_capitulo. "
-                "No repitas capítulos anteriores. "
-                "Si es el capítulo 5, generá también la imagen y el PDF."
-            )
+            solicitud_reintento = INSTRUCCION_REINTENTO
 
 if estado_actual and estado_actual["finalizada"]:
     ruta_pdf = Path("historias_generadas") / f"{st.session_state.id_partida}.pdf"
@@ -608,26 +416,7 @@ if pregunta:
         st.markdown(pregunta)
 
     comando = comandos_chat.parsear_comando(pregunta)
-    pedidos_de_inicio = {
-        "empeza",
-        "empezá",
-        "arranca",
-        "arrancá",
-        "comenza",
-        "comenzá",
-        "juguemos",
-        "jugemos",
-        "quiero jugar",
-        "quiero empezar",
-        "empeza la historia",
-        "empezá la historia",
-    }
-    mensaje_normalizado = pregunta.strip().lower().rstrip("!. ")
-    if (
-        comando is None
-        and mensaje_normalizado in pedidos_de_inicio
-        and (not st.session_state.id_partida or partida_sin_capitulos())
-    ):
+    if comando is None and es_pedido_de_inicio(pregunta, st.session_state):
         ejecutar_nueva_partida()
         st.stop()
 
@@ -636,19 +425,7 @@ if pregunta:
         st.rerun()
 
     if comando == "partidas":
-        partidas = [
-            p
-            for p in entradas_del_sidebar()
-            if p["id_partida"] != st.session_state.id_partida
-        ][:3]
-        st.session_state.listado_pendiente = partidas
-        mensaje = (
-            "Estas son tus últimas partidas guardadas. Elegí una para abrirla "
-            "o seleccioná **4. Continuar con partida actual**."
-            if partidas
-            else "No hay otras partidas guardadas. Podés elegir "
-            "**4. Continuar con partida actual**."
-        )
+        st.session_state.listado_pendiente, mensaje = listado_para_elegir(st.session_state)
         agregar_mensaje("assistant", mensaje)
         st.rerun()
 
