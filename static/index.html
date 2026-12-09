@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Historias interactivas de misterio: un libro que se escribe mientras jugás.">
+<title>Historias interactivas</title>
+<link rel="icon" href="sprites/sapo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg class="pared" aria-hidden="true" width="100%" height="100%" shape-rendering="crispEdges">
+  <defs>
+    <pattern id="ladrillos" width="96" height="64" patternUnits="userSpaceOnUse">
+      <rect width="96" height="64" fill="#2a2133"/>
+      <rect x="4" y="4" width="40" height="24" fill="#33293f"/><rect x="52" y="4" width="40" height="24" fill="#2f263a"/>
+      <rect x="-20" y="36" width="40" height="24" fill="#2f263a"/><rect x="28" y="36" width="40" height="24" fill="#352a41"/><rect x="76" y="36" width="40" height="24" fill="#2f263a"/>
+      <rect x="4" y="4" width="40" height="4" fill="#3b3048"/><rect x="28" y="36" width="40" height="4" fill="#3b3048"/>
+      <rect x="52" y="22" width="12" height="6" fill="#241c2d"/><rect x="36" y="54" width="8" height="6" fill="#241c2d"/>
+    </pattern>
+  </defs>
+  <rect width="100%" height="100%" fill="url(#ladrillos)"/>
+</svg>
+<div class="sombra" aria-hidden="true"></div>
+<div class="antorcha izq" aria-hidden="true"><div class="brillo"></div><img class="llama" src="sprites/llama.svg" alt="" width="48" height="72"><img src="sprites/antorcha.svg" alt="" width="48" height="108"></div>
+<div class="antorcha der" aria-hidden="true"><div class="brillo"></div><img class="llama" src="sprites/llama.svg" alt="" width="48" height="72"><img src="sprites/antorcha.svg" alt="" width="48" height="108"></div>
+
+<main>
+<h1 class="solo-lectores">Historias interactivas</h1>
+
+<section id="biblioteca" aria-label="Biblioteca">
+  <div class="estanteria">
+    <div class="corona c1" aria-hidden="true"></div><div class="corona c2" aria-hidden="true"></div><div class="corona c3" aria-hidden="true"></div>
+    <div class="cuerpo">
+      <div class="estante">
+        <ul id="lomos" class="lomos" aria-label="Tus historias"></ul>
+        <div class="adorno" aria-hidden="true"><img src="sprites/vela.svg" alt="" width="30" height="70"><img src="sprites/calavera.svg" alt="" width="60" height="60"></div>
+      </div>
+      <div class="tabla" aria-hidden="true"></div>
+      <div class="estante bajo">
+        <span aria-hidden="true"><img src="sprites/gato.svg" alt="" width="154" height="154"></span>
+        <span aria-hidden="true"><img src="sprites/bola.svg" alt="" width="98" height="112"></span>
+        <span aria-hidden="true" class="pociones"><img src="sprites/pocion-azul.svg" alt="" width="60" height="84"><img src="sprites/pocion-verde.svg" alt="" width="60" height="84"><img src="sprites/pocion-rosa.svg" alt="" width="50" height="70"></span>
+        <a class="tintero" href="https://github.com/EnzoCollo" target="_blank" rel="noopener noreferrer" aria-label="UI por Enzo Collovati (abre su GitHub)"><span class="sugerencia" aria-hidden="true">UI por Enzo Collovati</span><img src="sprites/tintero.svg" alt="" width="72" height="96"></a>
+        <button id="nueva" class="lomo nuevo" type="button" aria-label="Empezar una historia nueva">+ Historia nueva</button>
+      </div>
+    </div>
+    <div class="base" aria-hidden="true"></div>
+  </div>
+
+  <div class="mostrador-zona">
+    <div class="sapo"><img src="sprites/sapo.svg" alt="" width="208" height="192"></div>
+    <div class="dialogo">
+      <p class="nombre">El sapo bibliotecario</p>
+      <div id="dicho" class="dicho" aria-hidden="true"></div>
+      <p id="dicho-sr" class="solo-lectores" role="status"></p>
+      <div class="respuestas">
+        <button class="boton" type="button" data-envia="/nueva">Empezar una historia nueva</button>
+        <button class="boton" type="button" id="ver-partidas">Ver mis partidas</button>
+        <button class="boton" type="button" data-envia="/ayuda">Ayuda</button>
+      </div>
+      <form id="form-sapo" class="form">
+        <input id="entrada-sapo" type="text" maxlength="2000" autocomplete="off" aria-label="Escribile al sapo bibliotecario" placeholder="Escribí tu mensaje o un comando (/ayuda)…">
+        <button class="boton rojo" type="submit">Enviar</button>
+      </form>
+    </div>
+  </div>
+  <div class="mostrador" aria-hidden="true"><div class="tapa"></div><div class="frente"></div></div>
+</section>
+
+<section id="libro" aria-label="Libro" hidden>
+  <div class="barra">
+    <button id="volver" class="boton" type="button">← Volver a la biblioteca</button>
+    <div class="gestion">
+      <button id="renombrar" class="boton" type="button">Renombrar</button>
+      <button id="borrar" class="boton" type="button">Borrar libro</button>
+    </div>
+    <form id="form-renombrar" class="form" hidden>
+      <input id="entrada-nombre" type="text" maxlength="60" required autocomplete="off" aria-label="Nuevo nombre del libro">
+      <button class="boton" type="submit">Guardar</button>
+      <button id="cancelar-nombre" class="boton" type="button">Cancelar</button>
+    </form>
+    <div id="confirmar-borrado" class="confirmar" hidden>
+      <p>¿Eliminar este libro? Se borrará su partida guardada.</p>
+      <button id="si-borrar" class="boton rojo" type="button">Sí, eliminar</button>
+      <button id="no-borrar" class="boton" type="button">No</button>
+    </div>
+    <p id="aviso-libro" class="solo-lectores" role="status"></p>
+    <div class="progreso"><span id="progreso" aria-hidden="true"></span><span id="progreso-texto"></span></div>
+  </div>
+  <div class="libro">
+    <span class="tachuela a" aria-hidden="true"></span><span class="tachuela b" aria-hidden="true"></span><span class="tachuela c" aria-hidden="true"></span><span class="tachuela d" aria-hidden="true"></span>
+    <div class="paginas">
+      <article class="pagina izq">
+        <p id="cap-n" class="etiqueta"></p>
+        <h2 id="cap-titulo" tabindex="-1"></h2>
+        <figure id="foto" hidden><div id="foto-img" class="foto"></div><figcaption id="foto-pie"></figcaption></figure>
+        <div id="notas-izq" class="notas-izq"></div>
+        <p id="num-izq" class="num"></p>
+      </article>
+      <article class="pagina der">
+        <p id="elegiste" class="elegiste"></p>
+        <div id="espera" class="espera" role="status" hidden><span class="punto"></span><span class="punto"></span><span class="punto"></span><span id="espera-texto"></span></div>
+        <div id="texto" class="texto" aria-busy="false"></div>
+        <div id="opciones" class="opciones" hidden><h3>¿Qué hacés?</h3><div id="lista-opciones"></div></div>
+        <div id="fin" class="opciones" hidden></div>
+        <p id="num-der" class="num"></p>
+      </article>
+      <div id="hoja" class="hoja" hidden aria-hidden="true"></div>
+    </div>
+    <div class="lomo-libro" aria-hidden="true"></div>
+  </div>
+  <div class="mesa">
+    <button id="cap-ant" class="boton" type="button" aria-label="Capítulo anterior">◀ Capítulo anterior</button>
+    <button id="cap-sig" class="boton" type="button" aria-label="Capítulo siguiente">Capítulo siguiente ▶</button>
+    <button id="saltar" class="boton" type="button" hidden>Saltar animación</button>
+    <button id="abrir-notas" class="boton" type="button" aria-expanded="false" aria-controls="notas">Preguntar al narrador</button>
+    <details id="pasos" class="pasos"><summary>Pasos del agente</summary><ol id="lista-pasos"></ol></details>
+  </div>
+  <aside id="notas" class="notas" aria-labelledby="notas-titulo" hidden>
+    <div class="notas-cab"><h2 id="notas-titulo">Notas al margen</h2><button id="cerrar-notas" class="boton" type="button">Cerrar</button></div>
+    <p>Preguntas sobre la historia o sobre otras partidas.</p>
+    <div id="conversacion" class="conversacion" role="log" aria-live="polite"></div>
+    <div class="sugerencias">
+      <button class="boton" type="button" data-pregunta="¿Qué pistas tengo?">¿Qué pistas tengo?</button>
+      <button class="boton" type="button" data-pregunta="¿Qué objetos tengo?">¿Qué objetos tengo?</button>
+      <button class="boton" type="button" data-pregunta="¿Qué pasó en la otra partida?">¿Qué pasó en la otra partida?</button>
+    </div>
+    <form id="form-notas" class="form">
+      <input id="entrada-notas" type="text" maxlength="2000" autocomplete="off" aria-label="Tu pregunta" placeholder="Preguntá algo…">
+      <button class="boton" type="submit">Enviar</button>
+    </form>
+  </aside>
+</section>
+</main>
+
+<div id="apertura" class="apertura" hidden aria-hidden="true"><div class="velo"></div><div class="papel"></div><div id="tapa-apertura" class="tapa-libro"></div></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
