@@ -6,7 +6,7 @@
 
 [Ver el video completo (43 s, con música)](docs/demo.mp4)
 
-> Proyecto grupal de la materia Modelos de Lenguaje (UTN FRM). Agente con **LangChain/LangGraph**, **RAG** con ChromaDB, memoria persistente, imágenes de Unsplash, exportación a PDF y dos interfaces: un libro de pixel art en HTML/JS (FastAPI) y un chat en Streamlit.
+> Agente con **LangChain/LangGraph**, **RAG** con ChromaDB, memoria persistente, imágenes de Unsplash, exportación a PDF y dos interfaces: un libro de pixel art en HTML/JS (FastAPI) y un chat en Streamlit.
 
 ---
 
@@ -372,8 +372,6 @@ Además se hicieron pruebas manuales con modelos reales: historias completas de 
 ---
 
 ## 8. Créditos y licencias
-
-Proyecto grupal desarrollado en la UTN FRM. Integrantes: [@facurodriguez06](https://github.com/facurodriguez06) y [@EnzoCollo](https://github.com/EnzoCollo).
 
 - Fuentes de la interfaz web: **Pixelify Sans** y **EB Garamond**, licencia OFL (`static/fonts/`). Fuente del PDF: DejaVu Sans (`fonts/LICENSE`).
 - Fotos: [Unsplash](https://unsplash.com), con crédito visible al fotógrafo en cada capítulo y en el PDF.
